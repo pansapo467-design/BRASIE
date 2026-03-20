@@ -1,0 +1,4 @@
+project_id = "saorbbpmseupjeotthnz"
+
+[functions.bmon-chat]
+verify_jwt = false
