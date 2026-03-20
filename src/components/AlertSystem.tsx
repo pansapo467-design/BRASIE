@@ -13,7 +13,9 @@ import {
   Wifi,
   WifiOff,
   FileText,
-  X
+  X,
+  History,
+  Activity
 } from 'lucide-react';
 
 interface AlertEvent {
@@ -55,25 +57,19 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
   const [consecutiveRiskCount, setConsecutiveRiskCount] = useState(0);
   const [maintenanceDays, setMaintenanceDays] = useState(45);
   
-  // Track overheat duration
   const [overheatStart, setOverheatStart] = useState<Date | null>(null);
   const [overheatDuration, setOverheatDuration] = useState(0);
 
-  // 🔥 SOBRECALENTAMIENTO - Track temp >= 38°C for 3 min
   useEffect(() => {
     const hasOverheat = prosthesisZones.some(z => z.temperature >= 38);
-    
     if (hasOverheat) {
-      if (!overheatStart) {
-        setOverheatStart(new Date());
-      }
+      if (!overheatStart) setOverheatStart(new Date());
     } else {
       setOverheatStart(null);
       setOverheatDuration(0);
     }
   }, [prosthesisZones]);
 
-  // Update overheat duration
   useEffect(() => {
     if (overheatStart) {
       const interval = setInterval(() => {
@@ -84,11 +80,8 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
     }
   }, [overheatStart]);
 
-  // Generate alerts based on conditions
   const checkAlerts = useCallback(() => {
     const newAlerts: AlertEvent[] = [];
-    
-    // 🔥 SOBRECALENTAMIENTO (temp >= 38°C por 3 min = 180 segundos)
     const overheatZones = prosthesisZones.filter(z => z.temperature >= 38);
     if (overheatZones.length > 0 && overheatDuration >= 180) {
       overheatZones.forEach(zone => {
@@ -104,7 +97,6 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
       });
     }
     
-    // ⚠️ PRESIÓN ALTA / USO EXCESIVO
     const highPressureZones = prosthesisZones.filter(z => z.pressure === 'high');
     highPressureZones.forEach(zone => {
       newAlerts.push({
@@ -118,7 +110,6 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
       });
     });
     
-    // Uso prolongado (> 8 horas)
     if (usageToday > 8) {
       newAlerts.push({
         id: `usage-${Date.now()}`,
@@ -130,7 +121,6 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
       });
     }
     
-    // 🔧 MANTENIMIENTO (basado en uso acumulado)
     if (maintenanceDays <= 7) {
       newAlerts.push({
         id: `maintenance-${Date.now()}`,
@@ -141,29 +131,19 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
         timestamp: new Date(),
       });
     }
-    
     return newAlerts;
   }, [prosthesisZones, overheatDuration, usageToday, maintenanceDays]);
 
-  // Check and update alerts
   useEffect(() => {
     const newAlerts = checkAlerts();
-    
     if (newAlerts.length > 0) {
-      // Add to event history
-      setEventHistory(prev => [...newAlerts, ...prev].slice(0, 50));
+      setEventHistory(prev => [...newAlerts, ...prev].slice(0, 5)); // Solo guardamos los últimos 5 para el mini-feed
       setAlerts(newAlerts);
-      
-      // Track consecutive risks
       setConsecutiveRiskCount(prev => prev + 1);
-      
-      // 🚨 ALERTA AUTOMÁTICA - Show blocking alert for danger level
       const dangerAlert = newAlerts.find(a => a.severity === 'danger');
       if (dangerAlert && !showBlockingAlert) {
         setCurrentBlockingAlert(dangerAlert);
         setShowBlockingAlert(true);
-        
-        // Voice announcement
         onSpeak?.(`Alerta importante. ${dangerAlert.message}. ${dangerAlert.action}`);
       }
     } else {
@@ -171,10 +151,8 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
     }
   }, [checkAlerts, onSpeak]);
 
-  // 🩺 CONSULTAR MÉDICO - Check for repeated risks
   const shouldSuggestMedical = consecutiveRiskCount >= 3;
 
-  // ⏸️ Timer for rest period
   useEffect(() => {
     if (restTimer !== null && restTimer > 0) {
       const interval = setInterval(() => {
@@ -202,8 +180,8 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* 🟢 Connection and Data Status */}
+    <div className="space-y-4 animate-in fade-in duration-500">
+      {/* 🟢 Connection Status */}
       <div className="glass-card rounded-xl p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -227,31 +205,62 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
             </span>
           </div>
           <span className="text-xs text-muted-foreground">
-            Última actualización: {vitals.lastUpdated.toLocaleTimeString('es', { 
-              hour: '2-digit', 
-              minute: '2-digit', 
-              second: '2-digit' 
-            })}
+            {vitals.lastUpdated.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </span>
+        </div>
+      </div>
+
+      {/* 🗺️ NUEVO: MAPA DE CALOR VISUAL (B-mon Exclusive) */}
+      <div className="glass-card rounded-xl p-4 border border-border/50">
+        <div className="flex items-center gap-2 mb-4">
+          <Activity className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Estado Térmico y Presión</h3>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {prosthesisZones.map((zone) => (
+            <div 
+              key={zone.name} 
+              className={cn(
+                "relative overflow-hidden rounded-lg p-3 border transition-all duration-500",
+                zone.temperature >= 38 ? "bg-destructive/10 border-destructive/40 shadow-[0_0_10px_rgba(239,68,68,0.2)]" : 
+                zone.pressure === 'high' ? "bg-warning/10 border-warning/40" : "bg-background/40 border-border"
+              )}
+            >
+              <div className="relative z-10">
+                <p className="text-[10px] uppercase font-bold text-muted-foreground">{zone.name}</p>
+                <div className="flex items-end justify-between mt-1">
+                  <p className={cn("text-lg font-display font-bold", zone.temperature >= 38 ? "text-destructive" : "text-foreground")}>
+                    {zone.temperature}°C
+                  </p>
+                  <div className={cn(
+                    "w-2 h-2 rounded-full animate-pulse",
+                    zone.pressure === 'high' ? "bg-warning" : "bg-success"
+                  )} />
+                </div>
+              </div>
+              {/* Indicador visual de fondo para temperatura */}
+              <div 
+                className="absolute bottom-0 left-0 h-1 bg-current opacity-40 transition-all duration-1000"
+                style={{ 
+                  width: `${Math.min((zone.temperature / 45) * 100, 100)}%`,
+                  color: zone.temperature >= 38 ? '#ef4444' : '#3b82f6'
+                }}
+              />
+            </div>
+          ))}
         </div>
       </div>
 
       {/* ⏸️ REST TIMER */}
       {restTimer !== null && restTimer > 0 && (
-        <div className="glass-card rounded-xl p-4 bg-primary/10 border border-primary/30">
+        <div className="glass-card rounded-xl p-4 bg-primary/10 border border-primary/30 animate-pulse">
           <div className="flex items-center gap-3">
-            <Timer className="w-6 h-6 text-primary animate-pulse" />
+            <Timer className="w-6 h-6 text-primary" />
             <div className="flex-1">
               <p className="font-medium text-primary">Descanso recomendado</p>
-              <p className="text-2xl font-bold">{formatTime(restTimer)}</p>
+              <p className="text-2xl font-bold font-display">{formatTime(restTimer)}</p>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setRestTimer(null)}
-            >
-              Cancelar
-            </Button>
+            <Button variant="outline" size="sm" onClick={() => setRestTimer(null)}>Cancelar</Button>
           </div>
         </div>
       )}
@@ -259,7 +268,7 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
       {/* Active Alerts List */}
       {alerts.length > 0 && (
         <div className="space-y-2">
-          <h3 className="font-display font-bold text-lg flex items-center gap-2">
+          <h3 className="font-display font-bold text-lg flex items-center gap-2 px-1">
             <AlertTriangle className="w-5 h-5 text-warning" />
             Alertas Activas
           </h3>
@@ -267,10 +276,8 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
             <div 
               key={alert.id}
               className={cn(
-                "rounded-xl p-4 border",
-                alert.severity === 'danger' 
-                  ? "bg-destructive/10 border-destructive/30" 
-                  : "bg-warning/10 border-warning/30"
+                "rounded-xl p-4 border shadow-sm animate-in slide-in-from-right-4 duration-300",
+                alert.severity === 'danger' ? "bg-destructive/10 border-destructive/30" : "bg-warning/10 border-warning/30"
               )}
             >
               <div className="flex items-start gap-3">
@@ -279,21 +286,17 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
                 {alert.type === 'maintenance' && <Wrench className="w-5 h-5 text-muted-foreground mt-0.5" />}
                 
                 <div className="flex-1">
-                  <p className="font-medium">{alert.message}</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Acción: {alert.action}
-                  </p>
+                  <p className="font-bold">{alert.message}</p>
+                  <p className="text-sm text-muted-foreground mt-1">Acción: {alert.action}</p>
                   <div className="flex gap-2 mt-3">
                     {alert.type === 'overheat' && (
                       <Button size="sm" variant="destructive" onClick={() => startRestTimer(15)}>
-                        <Timer className="w-4 h-4 mr-1" />
-                        Iniciar descanso 15 min
+                        <Timer className="w-4 h-4 mr-1" /> Iniciar 15 min
                       </Button>
                     )}
                     {alert.type === 'pressure' && (
-                      <Button size="sm" variant="outline" onClick={() => startRestTimer(30)}>
-                        <Timer className="w-4 h-4 mr-1" />
-                        Descanso 30 min
+                      <Button size="sm" variant="outline" className="border-warning/50 text-warning-foreground" onClick={() => startRestTimer(30)}>
+                        <Timer className="w-4 h-4 mr-1" /> 30 min
                       </Button>
                     )}
                   </div>
@@ -306,23 +309,16 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
 
       {/* 🩺 CONSULTAR MÉDICO */}
       {shouldSuggestMedical && (
-        <div className="glass-card rounded-xl p-4 bg-bmon-rose/10 border border-bmon-rose/30">
+        <div className="glass-card rounded-xl p-4 bg-bmon-rose/10 border border-bmon-rose/30 border-dashed">
           <div className="flex items-start gap-3">
             <Stethoscope className="w-6 h-6 text-bmon-rose mt-0.5" />
             <div className="flex-1">
               <p className="font-bold text-bmon-rose">🩺 Se recomienda revisión médica</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Se han detectado {consecutiveRiskCount} alertas recurrentes. 
-                Es recomendable consultar con tu médico.
+                Detectadas {consecutiveRiskCount} alertas recurrentes. Genera un reporte para tu especialista.
               </p>
-              <Button 
-                size="sm" 
-                className="mt-3"
-                variant="outline"
-                onClick={onExportReport}
-              >
-                <FileText className="w-4 h-4 mr-1" />
-                Exportar reporte para médico
+              <Button size="sm" className="mt-3 bg-bmon-rose hover:bg-bmon-rose/90 text-white" onClick={onExportReport}>
+                <FileText className="w-4 h-4 mr-1" /> Exportar reporte médico
               </Button>
             </div>
           </div>
@@ -330,42 +326,62 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
       )}
 
       {/* 🔧 MANTENIMIENTO */}
-      <div className="glass-card rounded-xl p-4">
+      <div className="glass-card rounded-xl p-4 bg-muted/30">
         <div className="flex items-center gap-3">
-          <Wrench className="w-5 h-5 text-muted-foreground" />
+          <div className="p-2 bg-background rounded-lg border border-border">
+            <Wrench className="w-5 h-5 text-muted-foreground" />
+          </div>
           <div className="flex-1">
-            <p className="font-medium">Próximo mantenimiento</p>
-            <p className={cn(
-              "text-sm",
-              maintenanceDays <= 7 ? "text-warning font-medium" : "text-muted-foreground"
-            )}>
-              En aproximadamente {maintenanceDays} días
+            <p className="font-medium text-sm">Próximo mantenimiento</p>
+            <p className={cn("text-xs", maintenanceDays <= 7 ? "text-warning font-bold" : "text-muted-foreground")}>
+              En {maintenanceDays} días aprox.
             </p>
           </div>
-          {maintenanceDays <= 7 && (
-            <span className="px-2 py-1 text-xs font-medium bg-warning/20 text-warning rounded-full">
-              Próximo
-            </span>
-          )}
+          <div className="h-1.5 w-24 bg-background rounded-full overflow-hidden border border-border">
+            <div className="h-full bg-primary" style={{ width: `${(maintenanceDays / 60) * 100}%` }} />
+          </div>
         </div>
       </div>
 
+      {/* 🕒 NUEVO: MINI HISTORIAL DE EVENTOS */}
+      {eventHistory.length > 0 && (
+        <div className="pt-2">
+          <div className="flex items-center gap-2 px-1 mb-2">
+            <History className="w-4 h-4 text-muted-foreground" />
+            <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Actividad Reciente</span>
+          </div>
+          <div className="space-y-2 opacity-70">
+            {eventHistory.map((event, idx) => (
+              <div key={idx} className="flex items-center justify-between text-[11px] border-b border-border/50 pb-2">
+                <span className="flex items-center gap-2">
+                  <span className={cn("w-1.5 h-1.5 rounded-full", event.severity === 'danger' ? 'bg-destructive' : 'bg-warning')} />
+                  {event.message}
+                </span>
+                <span className="text-muted-foreground font-mono">
+                  {event.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Overheat tracking indicator */}
       {overheatStart && overheatDuration > 0 && overheatDuration < 180 && (
-        <div className="glass-card rounded-xl p-4 bg-warning/10 border border-warning/30">
+        <div className="glass-card rounded-xl p-4 bg-warning/5 border border-warning/20">
           <div className="flex items-center gap-3">
             <Flame className="w-5 h-5 text-warning animate-pulse" />
             <div className="flex-1">
-              <p className="font-medium text-warning">Monitoreando temperatura elevada</p>
-              <p className="text-sm text-muted-foreground">
-                Tiempo: {formatTime(overheatDuration)} / 3:00 para alerta
-              </p>
-              <div className="h-2 bg-muted rounded-full mt-2 overflow-hidden">
+              <p className="text-xs font-bold text-warning uppercase">Analizando riesgo térmico</p>
+              <div className="h-1.5 bg-muted rounded-full mt-2 overflow-hidden">
                 <div 
                   className="h-full bg-warning transition-all duration-1000"
                   style={{ width: `${(overheatDuration / 180) * 100}%` }}
                 />
               </div>
+              <p className="text-[10px] text-muted-foreground mt-1 font-mono">
+                {formatTime(overheatDuration)} / 3:00 para activación de protocolo
+              </p>
             </div>
           </div>
         </div>
@@ -373,64 +389,49 @@ export const AlertSystem: React.FC<AlertSystemProps> = ({
 
       {/* 🚨 BLOCKING ALERT MODAL */}
       {showBlockingAlert && currentBlockingAlert && (
-        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-xl flex items-center justify-center p-4">
           <div className={cn(
-            "w-full max-w-md rounded-3xl p-6 animate-scale-up",
-            currentBlockingAlert.severity === 'danger' 
-              ? "bg-destructive/20 border-2 border-destructive" 
-              : "bg-warning/20 border-2 border-warning"
+            "w-full max-w-md rounded-[2.5rem] p-8 animate-scale-up shadow-2xl",
+            currentBlockingAlert.severity === 'danger' ? "bg-destructive/10 border-2 border-destructive" : "bg-warning/10 border-2 border-warning"
           )}>
             <div className="text-center">
-              {currentBlockingAlert.type === 'overheat' ? (
-                <Flame className="w-16 h-16 mx-auto text-destructive animate-pulse" />
-              ) : (
-                <AlertTriangle className="w-16 h-16 mx-auto text-warning animate-pulse" />
-              )}
+              <div className="relative inline-block">
+                {currentBlockingAlert.type === 'overheat' ? (
+                  <Flame className="w-20 h-20 mx-auto text-destructive animate-bounce" />
+                ) : (
+                  <AlertTriangle className="w-20 h-20 mx-auto text-warning animate-bounce" />
+                )}
+                <div className="absolute inset-0 bg-current opacity-20 blur-2xl rounded-full" />
+              </div>
               
-              <h2 className="font-display font-bold text-2xl mt-4">
-                {currentBlockingAlert.severity === 'danger' ? '🔴 RIESGO' : '🟡 ATENCIÓN'}
+              <h2 className="font-display font-black text-3xl mt-6 tracking-tight">
+                {currentBlockingAlert.severity === 'danger' ? 'ALERTA CRÍTICA' : 'AVISO DE SALUD'}
               </h2>
               
-              <p className="text-lg font-medium mt-3">
+              <p className="text-xl font-medium mt-4 text-foreground/90 leading-tight">
                 {currentBlockingAlert.message}
               </p>
               
-              <div className="bg-background/50 rounded-xl p-4 mt-4">
-                <p className="text-sm font-medium">Acción inmediata:</p>
-                <p className="text-lg font-bold text-primary mt-1">
+              <div className="bg-background/80 backdrop-blur-md rounded-2xl p-5 mt-6 border border-border shadow-inner">
+                <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Protocolo sugerido:</p>
+                <p className="text-xl font-bold text-primary mt-2">
                   {currentBlockingAlert.action}
                 </p>
               </div>
               
-              <div className="flex flex-col gap-3 mt-6">
+              <div className="flex flex-col gap-3 mt-8">
                 {currentBlockingAlert.type === 'overheat' && (
-                  <Button 
-                    size="lg" 
-                    className="w-full gradient-primary"
-                    onClick={() => startRestTimer(15)}
-                  >
-                    <Timer className="w-5 h-5 mr-2" />
-                    Iniciar descanso de 15 minutos
+                  <Button size="lg" className="w-full h-14 rounded-xl text-lg font-bold gradient-primary shadow-lg" onClick={() => startRestTimer(15)}>
+                    <Timer className="w-6 h-6 mr-2" /> Iniciar descanso (15m)
                   </Button>
                 )}
                 {currentBlockingAlert.type === 'pressure' && (
-                  <Button 
-                    size="lg" 
-                    className="w-full gradient-primary"
-                    onClick={() => startRestTimer(30)}
-                  >
-                    <Timer className="w-5 h-5 mr-2" />
-                    Iniciar descanso de 30 minutos
+                  <Button size="lg" className="w-full h-14 rounded-xl text-lg font-bold gradient-primary shadow-lg" onClick={() => startRestTimer(30)}>
+                    <Timer className="w-6 h-6 mr-2" /> Iniciar descanso (30m)
                   </Button>
                 )}
-                <Button 
-                  size="lg" 
-                  variant="outline"
-                  className="w-full"
-                  onClick={confirmAlert}
-                >
-                  <CheckCircle2 className="w-5 h-5 mr-2" />
-                  Confirmar y cerrar
+                <Button size="lg" variant="ghost" className="w-full h-12 text-muted-foreground hover:text-foreground" onClick={confirmAlert}>
+                  <CheckCircle2 className="w-5 h-5 mr-2" /> Entendido
                 </Button>
               </div>
             </div>

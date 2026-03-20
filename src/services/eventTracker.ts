@@ -1,6 +1,9 @@
 // Event Tracker Service - Sends events to external endpoint
 
 const ENDPOINT_URL = 'https://claribel-roseolar-antonetta.ngrok-free.dev/store';
+// NUEVA CONSTANTE: Identificador de hardware para el estatal
+const HARDWARE_MODEL = 'miwear.watch.n69gl'; 
+const DEVICE_ID = '904084647';
 
 export type EventType = 
   | 'page_view'
@@ -24,6 +27,8 @@ export interface EventPayload {
     timestamp?: number;
     data?: Record<string, unknown>;
     page?: string;
+    // Agregamos hardware_info opcional para trazabilidad
+    hardware_info?: string;
   };
 }
 
@@ -42,6 +47,10 @@ export const trackEvent = async (
         timestamp: Date.now(),
         data,
         page: window.location.pathname,
+        // MODIFICACIÓN: Inyectamos el modelo de la pulsera si es un evento de prótesis
+        hardware_info: event.includes('prosthesis') || event === 'biometric_data' 
+          ? `${HARDWARE_MODEL} [${DEVICE_ID}]` 
+          : undefined,
       },
     };
 
@@ -53,7 +62,6 @@ export const trackEvent = async (
       body: JSON.stringify(payload),
     });
   } catch (error) {
-    // Silent fail - don't interrupt user experience
     console.debug('Event tracking failed:', error);
   }
 };
@@ -65,11 +73,21 @@ export const trackPageView = (pageName: string) =>
 export const trackMessage = (role: 'user' | 'assistant', messageLength: number) =>
   trackEvent(role === 'user' ? 'message_sent' : 'message_received', { role, messageLength });
 
+// MODIFICACIÓN: Ahora registra explícitamente el nombre de tu Xiaomi si no se provee uno
 export const trackProsthesisConnection = (connected: boolean, deviceName?: string) =>
-  trackEvent(connected ? 'prosthesis_connected' : 'prosthesis_disconnected', { deviceName });
+  trackEvent(connected ? 'prosthesis_connected' : 'prosthesis_disconnected', { 
+    deviceName: deviceName || 'Xiaomi Smart Band 9 Active',
+    model: HARDWARE_MODEL 
+  });
 
 export const trackBiometricData = (temperatura: number, humedad: number, presion: number) =>
-  trackEvent('biometric_data', { temperatura, humedad, presion });
+  trackEvent('biometric_data', { 
+    temperatura, 
+    humedad, 
+    presion,
+    unit: 'metric',
+    hardware: HARDWARE_MODEL
+  });
 
 export const trackVoiceCommand = (transcript: string) =>
   trackEvent('voice_command', { transcript });

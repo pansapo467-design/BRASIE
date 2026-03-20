@@ -23,23 +23,39 @@ import { AccessibilityMode } from '@/components/AccessibilityMode';
 import { AlertSystem } from '@/components/AlertSystem';
 import { ProsthesisConnection } from '@/components/ProsthesisConnection';
 import { trackPageView, trackButtonClick } from '@/services/eventTracker';
+// NUEVOS IMPORTS PARA LAS PESTAÑAS Y AGENDA
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Heart, 
   Thermometer, 
   Activity, 
   Droplets,
   Settings,
-  Calendar,
+  Calendar as CalendarIcon,
   TrendingUp,
   ChevronRight,
   MessageCircle,
   Users,
   Accessibility,
-  Eye
+  Eye,
+  ShieldAlert,
+  FileText,
+  Cpu,
+  PlusCircle,
+  Save,
+  BookOpenText
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+// IMPORTS DE FECHAS
+import { format, startOfYear, addMonths, isSameMonth } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { Calendar } from "@/components/ui/calendar";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -61,10 +77,19 @@ const Index = () => {
   const [selectedChart, setSelectedChart] = useState<'heartRate' | 'temperature' | 'bloodPressure' | 'oxygenSaturation'>('heartRate');
   const [hasGreeted, setHasGreeted] = useState(false);
 
+  // NUEVOS ESTADOS PARA LA AGENDA 2026
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date(2026, 0, 1));
+  const [newAppointment, setNewAppointment] = useState({
+    title: '',
+    doctor: '',
+    type: 'checkup',
+    location: '',
+    time: '09:00'
+  });
+
   const { vitals, history, isAlerting, simulateEmergency, normalizeVitals } = useVitalsSimulation();
   const { predictions, overallRisk, comparison } = usePrediction({ vitals, history });
 
-  // Prosthesis mock data (moved up for context)
   const prosthesisStatus: ProsthesisStatus = useMemo(() => ({
     battery: 85,
     temperature: 36.8,
@@ -73,12 +98,11 @@ const Index = () => {
     status: 'optimal',
   }), []);
 
-  // Appointments mock data (moved up for context)
   const appointments: MedicalAppointment[] = useMemo(() => [
     {
       id: '1',
       title: 'Consulta de seguimiento',
-      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+      date: new Date(2026, 2, 15, 10, 0),
       doctor: 'Dra. María García',
       type: 'checkup',
       location: 'Hospital General, Consultorio 205',
@@ -86,14 +110,28 @@ const Index = () => {
     {
       id: '2',
       title: 'Sesión de quimioterapia',
-      date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      date: new Date(2026, 2, 22, 11, 30),
       doctor: 'Dr. Carlos Rodríguez',
       type: 'treatment',
       location: 'Centro Oncológico, Sala 3',
     },
   ], []);
 
-  // Build context for AI
+  // Lógica de meses para 2026
+  const monthsOfYear = useMemo(() => {
+    const startDate = startOfYear(new Date(2026, 0, 1));
+    return Array.from({ length: 12 }).map((_, i) => addMonths(startDate, i));
+  }, []);
+
+  const handleAddAppointment = () => {
+    if (!selectedDate || !newAppointment.title) {
+      toast({ title: "Error", description: "Por favor selecciona una fecha y un título.", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Cita Agendada", description: `Cita guardada para el ${format(selectedDate, 'PP', {locale: es})}` });
+    setNewAppointment({ title: '', doctor: '', type: 'checkup', location: '', time: '09:00' });
+  };
+
   const aiContext: BMonContext = useMemo(() => ({
     vitals: {
       heartRate: vitals.heartRate,
@@ -138,25 +176,17 @@ const Index = () => {
     context: aiContext,
   });
 
-  // Check auth and track page view
   useEffect(() => {
-    // Track page view on mount
     trackPageView('home');
-    
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
     });
-
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
     });
-
     return () => subscription.unsubscribe();
   }, []);
 
-  // Prosthesis and appointments data is now defined above with useMemo
-
-  // Initial greeting
   useEffect(() => {
     if (!hasGreeted) {
       const timer = setTimeout(() => {
@@ -172,7 +202,6 @@ const Index = () => {
     }
   }, [hasGreeted, speak, overallRisk]);
 
-  // Start continuous listening after greeting
   useEffect(() => {
     if (hasGreeted && !isListening && !isSpeaking) {
       const timer = setTimeout(() => {
@@ -182,7 +211,6 @@ const Index = () => {
     }
   }, [hasGreeted, isListening, isSpeaking, startListening]);
 
-  // Handle emergency activation
   const handleEmergencyActivate = () => {
     setIsEmergencyActive(true);
     setBmonState('emergency');
@@ -197,8 +225,6 @@ const Index = () => {
     speak('Modo de emergencia desactivado. Todo está bajo control. Seguiré cuidándote.');
   };
 
-
-  // Get vital status
   const getVitalStatus = (type: string, value: number): 'normal' | 'warning' | 'danger' => {
     switch (type) {
       case 'temperature':
@@ -222,8 +248,6 @@ const Index = () => {
     }
   };
 
-
-  // Accessibility mode
   if (accessibilityMode) {
     return (
       <div className="relative">
@@ -248,7 +272,6 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background pb-32">
-      {/* Header */}
       <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-lg border-b border-border/50">
         <div className="container flex items-center justify-between h-16 px-4">
           <div className="flex items-center gap-3">
@@ -262,255 +285,178 @@ const Index = () => {
           </div>
           
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setAccessibilityMode(true)}
-              className="rounded-full"
-              title="Modo accesibilidad"
-            >
+            <Button variant="ghost" size="icon" onClick={() => setAccessibilityMode(true)} className="rounded-full" title="Modo accesibilidad">
               <Accessibility className="w-5 h-5" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate('/contacts')}
-              className="rounded-full"
-            >
+            <Button variant="ghost" size="icon" onClick={() => navigate('/contacts')} className="rounded-full">
               <Users className="w-5 h-5" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowSettings(true)}
-              className="rounded-full"
-            >
+            <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)} className="rounded-full">
               <Settings className="w-5 h-5" />
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="container px-4 py-6 space-y-6">
-        {/* B-MON Avatar Section */}
-        <section className="flex flex-col items-center py-6 animate-fade-in">
-          <BMonAvatarAnimated 
-            state={bmonState === 'emergency' ? 'alert' : bmonState === 'alert' ? 'alert' : bmonState as any} 
-            size="xl" 
-            showLabel 
-          />
-          
-          <p className={cn(
-            "mt-4 text-center text-sm max-w-xs",
-            bmonState === 'emergency' ? "text-destructive font-medium" : "text-muted-foreground"
-          )}>
-            {bmonState === 'calm' && (overallRisk === 'low' 
-              ? "Estoy aquí cuidándote. Todo está bien. 💙" 
-              : overallRisk === 'medium' 
-                ? "Estoy atenta. Hay algunas cosas que revisar."
-                : "Necesito tu atención. Revisa las alertas.")}
-            {bmonState === 'listening' && "Te escucho, cuéntame..."}
-            {bmonState === 'speaking' && (isProcessing ? "Pensando..." : "Déjame decirte algo...")}
-            {bmonState === 'alert' && "Estoy atenta a tus signos vitales."}
-            {bmonState === 'emergency' && "Modo emergencia activo. Estoy contigo."}
-          </p>
+      <main className="container px-4 py-6">
+        <Tabs defaultValue="dashboard" className="w-full">
+          <TabsList className="grid grid-cols-5 w-full mb-8 sticky top-20 z-30 bg-background/95 backdrop-blur shadow-sm">
+            <TabsTrigger value="dashboard" title="Dashboard"><Heart className="w-4 h-4" /></TabsTrigger>
+            <TabsTrigger value="protesis" title="Prótesis"><Cpu className="w-4 h-4" /></TabsTrigger>
+            <TabsTrigger value="alertas" title="Alertas"><ShieldAlert className="w-4 h-4" /></TabsTrigger>
+            <TabsTrigger value="reportes" title="Reportes"><FileText className="w-4 h-4" /></TabsTrigger>
+            <TabsTrigger value="agenda" title="Agenda"><CalendarIcon className="w-4 h-4" /></TabsTrigger>
+          </TabsList>
 
-          {/* Chat Button */}
-          <Button
-            onClick={() => navigate('/chat')}
-            className="mt-4 gradient-primary shadow-button rounded-full px-6"
-          >
-            <MessageCircle className="w-4 h-4 mr-2" />
-            Chatear con B-MON
-          </Button>
-        </section>
+          <TabsContent value="dashboard" className="space-y-6 animate-fade-in">
+            <section className="flex flex-col items-center py-6">
+              <BMonAvatarAnimated state={bmonState === 'emergency' ? 'alert' : bmonState === 'alert' ? 'alert' : bmonState as any} size="xl" showLabel />
+              <p className={cn("mt-4 text-center text-sm max-w-xs", bmonState === 'emergency' ? "text-destructive font-medium" : "text-muted-foreground")}>
+                {bmonState === 'calm' && (overallRisk === 'low' ? "Estoy aquí cuidándote. Todo está bien. 💙" : overallRisk === 'medium' ? "Estoy atenta. Hay algunas cosas que revisar." : "Necesito tu atención. Revisa las alertas.")}
+                {bmonState === 'listening' && "Te escucho, cuéntame..."}
+                {bmonState === 'speaking' && (isProcessing ? "Pensando..." : "Déjame decirte algo...")}
+                {bmonState === 'alert' && "Estoy atenta a tus signos vitales."}
+                {bmonState === 'emergency' && "Modo emergencia activo. Estoy contigo."}
+              </p>
+              <Button onClick={() => navigate('/chat')} className="mt-4 gradient-primary shadow-button rounded-full px-6">
+                <MessageCircle className="w-4 h-4 mr-2" />
+                Chatear con B-MON
+              </Button>
+            </section>
+            <RiskIndicator overallRisk={overallRisk} predictions={predictions} />
+            <div className="flex items-center justify-between mb-4 mt-8">
+              <h2 className="font-display font-bold text-lg">Signos Vitales</h2>
+              <span className="text-xs text-muted-foreground">{vitals.lastUpdated.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <VitalCard icon={Heart} label="Ritmo Cardíaco" value={vitals.heartRate} unit="bpm" status={getVitalStatus('heartRate', vitals.heartRate)} animateHeartbeat />
+              <VitalCard icon={Thermometer} label="Temperatura" value={vitals.temperature.toFixed(1)} unit="°C" status={getVitalStatus('temperature', vitals.temperature)} />
+              <VitalCard icon={Activity} label="Presión Arterial" value={`${vitals.bloodPressure.systolic}/${vitals.bloodPressure.diastolic}`} unit="mmHg" status={getVitalStatus('systolic', vitals.bloodPressure.systolic)} />
+              <VitalCard icon={Droplets} label="Oxigenación" value={vitals.oxygenSaturation} unit="%" status={getVitalStatus('oxygen', vitals.oxygenSaturation)} />
+            </div>
+            <VitalInterpretation comparison={comparison} lastUpdate={vitals.lastUpdated} isConnected={true} isSimulated={true} />
+            <div className="mt-8">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-display font-bold text-lg flex items-center gap-2"><TrendingUp className="w-5 h-5 text-primary" />Historial</h2>
+              </div>
+              <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
+                {[{ key: 'heartRate' as const, label: 'Corazón' }, { key: 'temperature' as const, label: 'Temperatura' }, { key: 'bloodPressure' as const, label: 'Presión' }, { key: 'oxygenSaturation' as const, label: 'Oxígeno' }].map(({ key, label }) => (
+                  <button key={key} onClick={() => setSelectedChart(key)} className={cn("px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all", selectedChart === key ? "gradient-primary text-white shadow-button" : "bg-muted text-muted-foreground hover:bg-muted/80")}>{label}</button>
+                ))}
+              </div>
+              <VitalsChart history={history} metric={selectedChart} />
+            </div>
+          </TabsContent>
 
-        {/* Risk Indicator - NEW */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.05s' }}>
-          <RiskIndicator overallRisk={overallRisk} predictions={predictions} />
-        </section>
+          <TabsContent value="protesis" className="space-y-6 animate-fade-in">
+            <h2 className="font-display font-bold text-lg">Estado de la Prótesis</h2>
+            <ProsthesisConnection />
+            <ProsthesisVisual status={prosthesisStatus} usageToday={6.5} usageYesterday={5.2} />
+            <ProsthesisCard status={prosthesisStatus} />
+          </TabsContent>
 
-        {/* Vital Signs Grid */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.1s' }}>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display font-bold text-lg">Signos Vitales</h2>
-            <span className="text-xs text-muted-foreground">
-              {vitals.lastUpdated.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-            </span>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-3">
-            <VitalCard
-              icon={Heart}
-              label="Ritmo Cardíaco"
-              value={vitals.heartRate}
-              unit="bpm"
-              status={getVitalStatus('heartRate', vitals.heartRate)}
-              animateHeartbeat
-            />
-            <VitalCard
-              icon={Thermometer}
-              label="Temperatura"
-              value={vitals.temperature.toFixed(1)}
-              unit="°C"
-              status={getVitalStatus('temperature', vitals.temperature)}
-            />
-            <VitalCard
-              icon={Activity}
-              label="Presión Arterial"
-              value={`${vitals.bloodPressure.systolic}/${vitals.bloodPressure.diastolic}`}
-              unit="mmHg"
-              status={getVitalStatus('systolic', vitals.bloodPressure.systolic)}
-            />
-            <VitalCard
-              icon={Droplets}
-              label="Oxigenación"
-              value={vitals.oxygenSaturation}
-              unit="%"
-              status={getVitalStatus('oxygen', vitals.oxygenSaturation)}
-            />
-          </div>
-        </section>
+          <TabsContent value="alertas" className="space-y-6 animate-fade-in">
+            <h2 className="font-display font-bold text-lg">Sistema de Alertas</h2>
+            <AlertSystem vitals={vitals} prosthesisTemp={prosthesisStatus.temperature} prosthesisZones={[{ name: 'Superior', temperature: prosthesisStatus.temperature - 0.5, pressure: 'normal' }, { name: 'Central', temperature: prosthesisStatus.temperature, pressure: 'normal' }, { name: 'Inferior', temperature: prosthesisStatus.temperature + 0.3, pressure: 'low' }, { name: 'Lateral Izq.', temperature: prosthesisStatus.temperature - 0.2, pressure: 'normal' }, { name: 'Lateral Der.', temperature: prosthesisStatus.temperature + 0.1, pressure: 'high' }]} usageToday={6.5} onSpeak={speak} onExportReport={() => { const element = document.querySelector('[data-export-report]'); if (element) element.scrollIntoView({ behavior: 'smooth' }); }} isConnected={true} isSimulated={true} />
+          </TabsContent>
 
-        {/* Vital Interpretation - NEW */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.15s' }}>
-          <VitalInterpretation
-            comparison={comparison}
-            lastUpdate={vitals.lastUpdated}
-            isConnected={true}
-            isSimulated={true}
-          />
-        </section>
+          <TabsContent value="reportes" className="space-y-6 animate-fade-in">
+            <h2 className="font-display font-bold text-lg">Reportes Médicos</h2>
+            <ReportExport vitals={vitals} history={history} userName={user?.email?.split('@')[0] || 'Usuario'} />
+          </TabsContent>
 
-        {/* Chart Section */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.2s' }}>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display font-bold text-lg flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-primary" />
-              Historial
-            </h2>
-          </div>
-          
-          <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
-            {[
-              { key: 'heartRate' as const, label: 'Corazón' },
-              { key: 'temperature' as const, label: 'Temperatura' },
-              { key: 'bloodPressure' as const, label: 'Presión' },
-              { key: 'oxygenSaturation' as const, label: 'Oxígeno' },
-            ].map(({ key, label }) => (
-              <button
-                key={key}
-                onClick={() => setSelectedChart(key)}
-                className={cn(
-                  "px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all",
-                  selectedChart === key 
-                    ? "gradient-primary text-white shadow-button" 
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          
-          <VitalsChart history={history} metric={selectedChart} />
-        </section>
+          {/* ============================================================ */}
+          {/* PESTAÑA 5: AGENDA 2026 (REDISEÑO INTEGRADO)                */}
+          {/* ============================================================ */}
+          <TabsContent value="agenda" className="space-y-8 animate-fade-in">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              <div className="md:col-span-2 space-y-6">
+                <Card className="border-border/50 bg-card/50 backdrop-blur shadow-lg">
+                  <CardHeader className="bg-muted/50 border-b border-border/50">
+                    <CardTitle className="text-xl flex items-center gap-2">
+                      <PlusCircle className="w-5 h-5 text-primary" />
+                      Nueva Cita: {selectedDate ? format(selectedDate, "dd 'de' MMMM", { locale: es }) : "..."}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                      <div className="space-y-2 sm:col-span-2">
+                        <Label className="text-sm font-medium text-muted-foreground">Concepto de la Cita</Label>
+                        <Input placeholder="ej: Revisión de prótesis" value={newAppointment.title} onChange={(e) => setNewAppointment({...newAppointment, title: e.target.value})} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium text-muted-foreground">Médico / Especialista</Label>
+                        <Input placeholder="ej: Dra. María García" value={newAppointment.doctor} onChange={(e) => setNewAppointment({...newAppointment, doctor: e.target.value})} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium text-muted-foreground">Hora</Label>
+                        <Input type="time" value={newAppointment.time} onChange={(e) => setNewAppointment({...newAppointment, time: e.target.value})} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium text-muted-foreground">Tipo</Label>
+                        <Select value={newAppointment.type} onValueChange={(v) => setNewAppointment({...newAppointment, type: v})}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="checkup">Consulta General</SelectItem>
+                            <SelectItem value="treatment">Tratamiento</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium text-muted-foreground">Ubicación</Label>
+                        <Input placeholder="ej: Hospital Central" value={newAppointment.location} onChange={(e) => setNewAppointment({...newAppointment, location: e.target.value})} />
+                      </div>
+                      <Button onClick={handleAddAppointment} className="sm:col-span-2 w-full gradient-primary text-white h-12 rounded-xl mt-2">
+                        <Save className="w-5 h-5 mr-2" /> Guardar Cita 2026
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
 
-        {/* Bluetooth Connection - NEW */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.25s' }}>
-          <ProsthesisConnection />
-        </section>
+              <Card className="border-border/50 bg-card/50 backdrop-blur">
+                <CardHeader className="bg-muted/50 border-b border-border/50"><CardTitle className="text-lg">Calendario 2026</CardTitle></CardHeader>
+                <CardContent className="p-4 flex justify-center">
+                  <Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} locale={es} fromDate={new Date(2026, 0, 1)} toDate={new Date(2026, 11, 31)} defaultMonth={new Date(2026, 0)} />
+                </CardContent>
+              </Card>
+            </div>
 
-        {/* Prosthesis Visual - Digital Twin */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.28s' }}>
-          <ProsthesisVisual status={prosthesisStatus} usageToday={6.5} usageYesterday={5.2} />
-        </section>
-
-        {/* Alert System - Sistema de alertas inteligente */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.27s' }}>
-          <AlertSystem
-            vitals={vitals}
-            prosthesisTemp={prosthesisStatus.temperature}
-            prosthesisZones={[
-              { name: 'Superior', temperature: prosthesisStatus.temperature - 0.5, pressure: 'normal' },
-              { name: 'Central', temperature: prosthesisStatus.temperature, pressure: 'normal' },
-              { name: 'Inferior', temperature: prosthesisStatus.temperature + 0.3, pressure: 'low' },
-              { name: 'Lateral Izq.', temperature: prosthesisStatus.temperature - 0.2, pressure: 'normal' },
-              { name: 'Lateral Der.', temperature: prosthesisStatus.temperature + 0.1, pressure: 'high' },
-            ]}
-            usageToday={6.5}
-            onSpeak={speak}
-            onExportReport={() => {
-              const element = document.querySelector('[data-export-report]');
-              if (element) element.scrollIntoView({ behavior: 'smooth' });
-            }}
-            isConnected={true}
-            isSimulated={true}
-          />
-        </section>
-
-        {/* Prosthesis Status */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.3s' }}>
-          <ProsthesisCard status={prosthesisStatus} />
-        </section>
-
-        {/* Report Export - NEW */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.35s' }}>
-          <ReportExport vitals={vitals} history={history} userName={user?.email?.split('@')[0] || 'Usuario'} />
-        </section>
-
-        {/* Appointments */}
-        <section className="animate-fade-in" style={{ animationDelay: '0.4s' }}>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display font-bold text-lg flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-primary" />
-              Próximas Citas
-            </h2>
-            <Button variant="ghost" size="sm" className="text-primary">
-              Ver todas
-              <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          </div>
-          
-          <div className="space-y-3">
-            {appointments.map((apt, index) => (
-              <AppointmentCard 
-                key={apt.id} 
-                appointment={apt} 
-                isNext={index === 0}
-              />
-            ))}
-          </div>
-        </section>
+            <div className="pt-6">
+              <h3 className="font-display font-bold text-2xl mb-6 flex items-center gap-2"><BookOpenText className="w-6 h-6 text-primary" />Vista Anual 2026</h3>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {monthsOfYear.map((month) => (
+                  <Card key={month.toString()} className={cn("border-border/50", isSameMonth(month, selectedDate || new Date()) ? "border-primary/50 bg-primary/5" : "bg-card/30")}>
+                    <CardHeader className="p-3 border-b border-border/50 bg-muted/20">
+                      <CardTitle className="text-sm font-bold capitalize text-center">{format(month, 'MMMM', { locale: es })}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4 h-24 flex items-center justify-center">
+                      {appointments.filter(a => isSameMonth(a.date, month)).length > 0 ? (
+                        <div className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded-full">
+                          {appointments.filter(a => isSameMonth(a.date, month)).length} cita(s)
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground italic">Sin eventos</span>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </main>
 
-      {/* Transcript Display */}
       <TranscriptDisplay transcript={transcript} isListening={isListening} />
 
-      {/* Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 bg-background/80 backdrop-blur-xl border-t border-border/50 py-4 px-6">
+      <div className="fixed bottom-0 left-0 right-0 bg-background/80 backdrop-blur-xl border-t border-border/50 py-4 px-6 z-50">
         <div className="container flex items-center justify-center gap-6">
-          <VoiceButton
-            isListening={isListening}
-            isSpeaking={isSpeaking}
-            onToggle={toggleListening}
-          />
-          
-          <EmergencyButton
-            isActive={isEmergencyActive}
-            onActivate={handleEmergencyActivate}
-            onDeactivate={handleEmergencyDeactivate}
-          />
+          <VoiceButton isListening={isListening} isSpeaking={isSpeaking} onToggle={toggleListening} />
+          <EmergencyButton isActive={isEmergencyActive} onActivate={handleEmergencyActivate} onDeactivate={handleEmergencyDeactivate} />
         </div>
       </div>
 
-      {/* Settings Panel */}
-      <SettingsPanel
-        isOpen={showSettings}
-        settings={settings}
-        onSettingsChange={setSettings}
-        onClose={() => setShowSettings(false)}
-      />
+      <SettingsPanel isOpen={showSettings} settings={settings} onSettingsChange={setSettings} onClose={() => setShowSettings(false)} />
     </div>
   );
 };

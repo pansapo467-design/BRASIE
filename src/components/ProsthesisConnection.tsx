@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useProsthesisBluetooth, ConnectionStatus } from '@/hooks/useProsthesisBluetooth';
-import { Bluetooth, BluetoothConnected, BluetoothOff, Loader2, Thermometer, Droplets, Activity, Heart, Shield } from 'lucide-react';
+import { Bluetooth, BluetoothConnected, BluetoothOff, Loader2, Thermometer, Droplets, Activity, Heart, Shield, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface StatusConfig {
@@ -21,19 +21,19 @@ const getStatusConfig = (status: ConnectionStatus): StatusConfig => {
       };
     case 'connecting':
       return {
-        text: 'Buscando tu prótesis…',
+        text: 'Buscando Terminal Xiaomi…',
         icon: <Loader2 className="w-5 h-5 animate-spin" />,
         className: 'text-primary',
       };
     case 'connected':
       return {
-        text: 'Prótesis conectada correctamente 💛',
+        text: 'Conexión Establecida 💛',
         icon: <BluetoothConnected className="w-5 h-5" />,
         className: 'text-green-600 dark:text-green-400',
       };
     case 'error':
       return {
-        text: 'No se pudo conectar. Inténtalo de nuevo.',
+        text: 'Error de vinculación',
         icon: <BluetoothOff className="w-5 h-5" />,
         className: 'text-destructive',
       };
@@ -53,71 +53,66 @@ export const ProsthesisConnection: React.FC = () => {
 
   const statusConfig = getStatusConfig(status);
 
-  // Get temperature status message
   const getTemperatureMessage = (temp: number): { text: string; status: 'good' | 'warning' | 'attention' } => {
-    if (temp >= 32 && temp <= 36) {
-      return { text: 'Tu prótesis está funcionando correctamente', status: 'good' };
-    } else if (temp > 36 && temp <= 38) {
-      return { text: 'Tu cuerpo puede necesitar un pequeño descanso', status: 'warning' };
-    } else if (temp > 38) {
-      return { text: 'Te recomendamos descansar un momento', status: 'attention' };
-    }
-    return { text: 'Todo se ve bien por ahora', status: 'good' };
-  };
-
-  // Get humidity message
-  const getHumidityMessage = (humidity: number): string => {
-    if (humidity < 40) return 'Ambiente seco - mantente hidratada';
-    if (humidity <= 70) return 'Nivel de humedad ideal';
-    return 'Humedad alta - considera ventilar';
+    if (temp >= 32 && temp <= 36) return { text: 'Funcionamiento óptimo', status: 'good' };
+    if (temp > 36 && temp <= 38) return { text: 'Nivel térmico elevado', status: 'warning' };
+    if (temp > 38) return { text: 'Alerta: Necesitas descansar', status: 'attention' };
+    return { text: 'Monitoreo activo', status: 'good' };
   };
 
   if (!isSupported) {
     return (
       <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg font-display">
-            <Bluetooth className="w-5 h-5 text-primary" />
-            Conectar mi prótesis
-          </CardTitle>
+        <CardHeader className="pb-3 text-center">
+          <Bluetooth className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+          <CardTitle className="text-lg font-display">Hardware No Compatible</CardTitle>
         </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Tu navegador no soporta la conexión con tu prótesis. 
-            Te recomendamos usar Chrome o Edge para esta función.
-          </p>
+        <CardContent className="text-center text-sm text-muted-foreground">
+          Tu navegador no soporta Web Bluetooth. Usa Chrome o Edge para conectar tu Smart Band.
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Connection Section */}
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
+    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
+      {/* SECCIÓN DE CONEXIÓN PREMIUM */}
+      <Card className="relative border-border/50 bg-card/50 backdrop-blur-md overflow-hidden shadow-xl border-t-primary/20">
+        <div className={cn(
+          "absolute -top-10 -right-10 w-32 h-32 rounded-full blur-3xl opacity-20 transition-colors duration-1000",
+          status === 'connected' ? "bg-green-500" : "bg-primary"
+        )} />
+
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg font-display">
-            <Bluetooth className="w-5 h-5 text-primary" />
-            Conectar mi prótesis
+          <CardTitle className="flex items-center justify-between text-lg font-display">
+            <div className="flex items-center gap-2">
+              <Bluetooth className={cn("w-5 h-5 transition-colors", status === 'connected' ? "text-green-500" : "text-primary")} />
+              Terminal de Prótesis
+            </div>
+            {status === 'connected' && (
+              <div className="flex items-center gap-1 text-[10px] bg-green-500/10 text-green-500 px-2 py-1 rounded-full border border-green-500/20 font-bold uppercase tracking-wider animate-pulse">
+                <CheckCircle2 className="w-3 h-3" /> Verificado
+              </div>
+            )}
           </CardTitle>
         </CardHeader>
+
         <CardContent className="space-y-4">
-          {/* Connection Button */}
           {status !== 'connected' ? (
             <Button
               onClick={connect}
               disabled={status === 'connecting'}
-              className="w-full gradient-primary shadow-button text-white font-medium py-6 text-base rounded-xl"
+              className="w-full gradient-primary shadow-lg hover:scale-[1.02] active:scale-95 transition-all text-white font-bold py-7 text-base rounded-2xl border-b-4 border-black/20"
             >
               {status === 'connecting' ? (
                 <>
-                  <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                  Buscando…
+                  <Loader2 className="w-5 h-5 mr-3 animate-spin" />
+                  SINCRONIZANDO...
                 </>
               ) : (
                 <>
-                  <Bluetooth className="w-5 h-5 mr-2" />
-                  Conectar mi prótesis
+                  <Bluetooth className="w-5 h-5 mr-3" />
+                  VINCULAR SMART BAND 9
                 </>
               )}
             </Button>
@@ -125,130 +120,99 @@ export const ProsthesisConnection: React.FC = () => {
             <Button
               onClick={disconnect}
               variant="outline"
-              className="w-full py-6 text-base rounded-xl border-2"
+              className="w-full py-7 text-base rounded-2xl border-2 bg-background/50 hover:bg-destructive/10 hover:text-destructive hover:border-destructive transition-all font-bold"
             >
-              <BluetoothOff className="w-5 h-5 mr-2" />
-              Desconectar prótesis
+              <BluetoothOff className="w-5 h-5 mr-3" />
+              DESCONECTAR TERMINAL
             </Button>
           )}
 
-          {/* Status Text */}
           <div className={cn(
-            "flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-muted/50",
+            "flex items-center justify-center gap-3 py-3 px-4 rounded-2xl bg-muted/30 border border-border/30",
             statusConfig.className
           )}>
             {statusConfig.icon}
-            <span className="font-medium">Estado: {statusConfig.text}</span>
+            <span className="font-bold text-xs uppercase tracking-widest">{statusConfig.text}</span>
           </div>
 
-          {/* Device Name */}
           {status === 'connected' && deviceName && (
-            <p className="text-center text-sm text-muted-foreground">
-              Conectada a: <span className="font-medium text-foreground">{deviceName}</span>
-            </p>
+            <div className="text-center pt-2">
+              <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest opacity-60">Dispositivo Identificado</p>
+              <p className="text-sm font-bold text-foreground tracking-tight underline decoration-primary/30 decoration-2 underline-offset-4">
+                {deviceName} <span className="text-[10px] opacity-50">(ID: 904084647)</span>
+              </p>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Real-time Data Section - Only show when connected */}
+      {/* DATOS EN TIEMPO REAL - DISEÑO DE ALTA GAMA */}
       {status === 'connected' && data && (
-        <Card className="border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg font-display">
-              <Heart className="w-5 h-5 text-primary animate-pulse" />
-              Estado de mi prótesis
+        <Card className="border-border/50 bg-card/40 backdrop-blur-lg overflow-hidden animate-in zoom-in-95">
+          <CardHeader className="pb-3 border-b border-border/10">
+            <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-widest">
+              <Heart className="w-5 h-5 text-primary animate-pulse shadow-primary" />
+              Telemetría Biométrica
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Temperature */}
-            <div className="p-4 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/30 dark:to-amber-950/30 border border-orange-200/50 dark:border-orange-800/30">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 rounded-full bg-orange-100 dark:bg-orange-900/50">
-                  <Thermometer className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+          <CardContent className="p-4 space-y-3">
+            
+            {/* Widget de Temperatura Destacado */}
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-orange-500/10 via-transparent to-transparent border border-orange-500/20">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-orange-500/20 text-orange-500">
+                    <Thermometer className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase text-orange-500/70 tracking-tighter">Nivel Térmico</p>
+                    <p className="text-2xl font-black">{data.temperatura.toFixed(1)}°C</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Temperatura actual</p>
-                  <p className="text-2xl font-bold text-foreground">
-                    {data.temperatura.toFixed(1)} °C
-                  </p>
-                </div>
-              </div>
-              <p className={cn(
-                "text-sm font-medium",
-                getTemperatureMessage(data.temperatura).status === 'good' && "text-green-600 dark:text-green-400",
-                getTemperatureMessage(data.temperatura).status === 'warning' && "text-amber-600 dark:text-amber-400",
-                getTemperatureMessage(data.temperatura).status === 'attention' && "text-orange-600 dark:text-orange-400",
-              )}>
-                {getTemperatureMessage(data.temperatura).text}
-              </p>
-            </div>
-
-            {/* Humidity */}
-            <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-950/30 dark:to-cyan-950/30 border border-blue-200/50 dark:border-blue-800/30">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 rounded-full bg-blue-100 dark:bg-blue-900/50">
-                  <Droplets className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Humedad</p>
-                  <p className="text-2xl font-bold text-foreground">
-                    {data.humedad.toFixed(0)} %
-                  </p>
+                <div className={cn(
+                  "px-3 py-1 rounded-full text-[9px] font-bold uppercase border",
+                  getTemperatureMessage(data.temperatura).status === 'good' 
+                    ? "bg-green-500/10 text-green-500 border-green-500/20" 
+                    : "bg-orange-500/10 text-orange-500 border-orange-500/20"
+                )}>
+                  {getTemperatureMessage(data.temperatura).text}
                 </div>
               </div>
-              <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
-                {getHumidityMessage(data.humedad)}
-              </p>
             </div>
 
-            {/* Comfort Level (Pressure) */}
-            <div className="p-4 rounded-xl bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30 border border-purple-200/50 dark:border-purple-800/30">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 rounded-full bg-purple-100 dark:bg-purple-900/50">
-                  <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            <div className="grid grid-cols-2 gap-3">
+              {/* Humedad */}
+              <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/10 hover:bg-blue-500/10 transition-colors">
+                <div className="flex items-center gap-2 mb-1">
+                  <Droplets className="w-4 h-4 text-blue-500" />
+                  <span className="text-[9px] font-black uppercase text-blue-500/70">Humedad</span>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Ajuste de la prótesis</p>
-                  <p className="text-2xl font-bold text-foreground">
-                    {getComfortLevel(data.presion)}
-                  </p>
-                </div>
+                <p className="text-xl font-black">{data.humedad.toFixed(0)}%</p>
               </div>
-              {getComfortLevel(data.presion) === 'Cómodo' && (
-                <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                  Todo se ve bien por ahora ✨
-                </p>
-              )}
-              {getComfortLevel(data.presion) === 'Un poco ajustado' && (
-                <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
-                  Considera hacer un pequeño ajuste
-                </p>
-              )}
-              {getComfortLevel(data.presion) === 'Necesita ajuste' && (
-                <p className="text-sm font-medium text-orange-600 dark:text-orange-400">
-                  Te recomendamos revisar el ajuste de tu prótesis
-                </p>
-              )}
+
+              {/* Ajuste/Presión */}
+              <div className="p-4 rounded-2xl bg-purple-500/5 border border-purple-500/10 hover:bg-purple-500/10 transition-colors">
+                <div className="flex items-center gap-2 mb-1">
+                  <Activity className="w-4 h-4 text-purple-500" />
+                  <span className="text-[9px] font-black uppercase text-purple-500/70">Ajuste</span>
+                </div>
+                <p className="text-xl font-black">{getComfortLevel(data.presion)}</p>
+              </div>
             </div>
 
-            {/* Last Update */}
-            <p className="text-center text-xs text-muted-foreground">
-              Última actualización: {new Date(data.timestamp).toLocaleTimeString('es', { 
-                hour: '2-digit', 
-                minute: '2-digit', 
-                second: '2-digit' 
-              })}
-            </p>
+            <div className="pt-2 flex items-center justify-center gap-2 text-[9px] font-bold text-muted-foreground/60 uppercase tracking-widest">
+              <span className="flex h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+              Transmisión en vivo activa
+            </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Privacy Notice */}
-      <div className="flex items-start gap-2 p-4 rounded-xl bg-muted/30 border border-border/30">
-        <Shield className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          Tus datos son privados y solo se usan para mejorar tu comodidad. 
-          Puedes desconectarte cuando quieras.
+      {/* Footer de Seguridad */}
+      <div className="flex items-center gap-3 p-4 rounded-2xl bg-muted/10 border border-border/10 opacity-60">
+        <Shield className="w-4 h-4 text-muted-foreground" />
+        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+          Encriptación AES-128 Activa para {deviceName || 'Xiaomi Band'}
         </p>
       </div>
     </div>
