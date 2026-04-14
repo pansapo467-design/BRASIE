@@ -1,0 +1,114 @@
+====================================================================
+      GUÍA DE INSTALACIÓN RÁPIDA: PROYECTO B-MON (BRASIE)
+====================================================================
+
+Este sistema es "Plug & Play". Siga estos pasos para conectar su 
+propia base de datos y ejecutar la aplicación en pocos minutos.
+
+--------------------------------------------------------------------
+🟢 PASO 1: PREPARAR EL TERRENO (INSTALACIÓN)
+--------------------------------------------------------------------
+1. Descargue Python: Si no lo tiene, instálelo desde python.org. 
+   (IMPORTANTE: Marque la casilla "Add Python to PATH" al instalar).
+
+2. Instale las librerías: Abra una terminal en esta carpeta y escriba:
+   
+   pip install -r requirements.txt
+
+Esto instalará el "cerebro" de la base de datos y la interfaz moderna.
+
+--------------------------------------------------------------------
+🔵 PASO 2: TU BASE DE DATOS EN 3 MINUTOS (SUPABASE)
+--------------------------------------------------------------------
+1. Entra a Supabase.com y crea una cuenta gratis con Google.
+2. Crea un "New Project". Ponle el nombre que quieras y una contraseña que recuerdes.
+3. Ve al icono de la Tuerca (Settings) -> Database.
+4. Baja hasta donde dice "Connection parameters". Esos son los datos que copiaremos ahora.
+
+--------------------------------------------------------------------
+🟡 PASO 3: EL "CONTROL REMOTO" (ARCHIVO .env)
+--------------------------------------------------------------------
+Busca el archivo llamado .env en la carpeta y rellénelo con los datos de Supabase. 
+Debe verse así:
+
+DB_HOST=tu-host-de-supabase
+DB_PORT=5432
+DB_NAME=postgres
+DB_USER=postgres
+DB_PASSWORD=tu-contraseña-aquí
+
+(Nota: Si no ve el archivo, cree uno nuevo en el Bloc de Notas y guárdalo 
+exactamente con el nombre: .env)
+
+--------------------------------------------------------------------
+🔴 PASO 4: ¡DALE PLAY!
+--------------------------------------------------------------------
+No necesita crear tablas ni programar nada en SQL. Solo ejecute:
+
+   python main.py
+
+¿Qué pasará? El programa verá que tu base de datos está vacía, creará las 
+tablas de sensores, citas y prótesis por ti, y encenderá el Modo Demo con 
+datos en movimiento.
+
+--------------------------------------------------------------------
+🛠️ TABLA DE SOLUCIONES RÁPIDAS (SI ALGO FALLA)
+--------------------------------------------------------------------
+* Error: "ModuleNotFoundError"
+  ¿Por qué? Falta instalar una librería.
+  Solución: Escribe pip install -r requirements.txt otra vez.
+
+* Error de conexión (Timeout)
+  ¿Por qué? El puerto o el host están mal.
+  Solución: En el .env, prueba cambiar el puerto 5432 por el 6543.
+
+* No se ve nada al escribir .env
+  ¿Por qué? Windows oculta la extensión.
+  Solución: Asegúrate de que el archivo no se llame .env.txt. Debe ser solo .env.
+
+* La base de datos está vacía
+  ¿Por qué? No le diste "Refresh".
+  Solución: Cierra el programa y vuelve a abrirlo; a veces Supabase tarda 
+  10 segundos en mostrar las tablas nuevas.
+
+* Error de contraseña
+  ¿Por qué? Copiaste mal la clave.
+  Solución: Asegúrate de usar la contraseña que pusiste al crear el proyecto 
+  en Supabase, no la de tu cuenta de Google.
+
+--------------------------------------------------------------------
+💡 POR QUÉ ESTE PROYECTO ES ESPECIAL:
+--------------------------------------------------------------------
+1. Persistencia Real: No usamos variables temporales; si cierras la app, 
+   los datos están seguros en la nube.
+2. Interfaz Profesional: Usamos customtkinter, lo que da una experiencia 
+   de usuario de nivel empresarial.
+3. Resiliencia: El código detecta la falta de sensores y activa una 
+   simulación matemática realista para no detener el diagnóstico.
+====================================================================
+--------------------------------------------------------------------
+🌐 PASO 5: VER LA APP WEB (DASHBOARD REMOTO)
+--------------------------------------------------------------------
+Si el proyecto incluye una interfaz web o el servidor local está 
+activo para reportes, siga estos pasos:
+
+1. Con la aplicación (main.py) ejecutándose, abra su navegador 
+   preferido (Chrome, Edge o Brave).
+2. En la barra de direcciones superior, escriba exactamente:
+   
+   http://localhost:5000  (o el puerto que indique la terminal)
+
+3. Presione Enter. Ahí podrá visualizar el panel de control, los 
+   gráficos de los sensores y el historial de pacientes en tiempo real.
+
+--------------------------------------------------------------------
+🛠️ SOLUCIÓN RÁPIDA PARA LA WEB
+--------------------------------------------------------------------
+* ¿La página no carga?
+  Verifique que no cerró la terminal donde se ejecuta Python. El 
+  servidor web vive dentro del proceso de la aplicación.
+
+* ¿Puerto ocupado?
+  Si la terminal dice "Address already in use", cierre cualquier 
+  otro programa de programación (como otra instancia de Python o 
+  un servidor local de base de datos) y reinicie el script
